@@ -1,0 +1,125 @@
+7b483ff954dded79dc9c4790c329a991b5dbc0e0
+Merge v6.1.194 into cm3588 rk193 (6.1.193 + board port) for CM3588
+
+Conflict resolutions:
+- gpio-rockchip: Rockchip's per-version debounce math (GPIO v2 vs v2.2+
+  divide differently) already had the zero-rate check and 64-bit
+  arithmetic from stable's "Fix debounce arithmetic for GPIO v2". Taken
+  from stable: the u64 max_debounce and the guard that keeps a period
+  count of 0 from wrapping to ULONG_MAX on the "- 1".
+- phy-rockchip-snps-pcie3: Rockchip's whole file. Its SRAM init wait is
+  already 20 ms (RK_PCIE_SRAM_INIT_TIMEOUT 20000, polled every 100 us in
+  the calibrate op), which is what stable's "Raise the SRAM init timeout"
+  brings to mainline's 500 us.
+
+
+diff --git a/drivers/gpio/gpio-rockchip.c b/drivers/gpio/gpio-rockchip.c
+remerge CONFLICT (content): Merge conflict in drivers/gpio/gpio-rockchip.c
+index f8101c383ebe..17bfe5f1fd0a 100644
+--- a/drivers/gpio/gpio-rockchip.c
++++ b/drivers/gpio/gpio-rockchip.c
+@@ -279,7 +279,6 @@ static int rockchip_gpio_set_debounce(struct gpio_chip *gc,
+ 	if (debounce && div_debounce_support) {
+ 		freq = clk_get_rate(bank->db_clk);
+ 		if (!freq)
+-<<<<<<< 369f2e5e4846 (Merge v6.1.193 into cm3588 rk192 (6.1.192 + board port) for CM3588)
+ 			return -EINVAL;
+ 
+ 		div = (u64)(GENMASK(23, 0) + 1) * 1000000;
+@@ -287,28 +286,15 @@ static int rockchip_gpio_set_debounce(struct gpio_chip *gc,
+ 			max_debounce = DIV_ROUND_CLOSEST_ULL(div, freq);
+ 		else
+ 			max_debounce = DIV_ROUND_CLOSEST_ULL(div, 2 * freq);
+-		if ((unsigned long)debounce > max_debounce)
++		if (debounce > max_debounce)
+ 			return -EINVAL;
+ 
+ 		div = (u64)debounce * freq;
+ 		if (bank->gpio_type == GPIO_TYPE_V2)
+-			div_reg = DIV_ROUND_CLOSEST_ULL(div, USEC_PER_SEC) - 1;
++			div_reg = DIV_ROUND_CLOSEST_ULL(div, USEC_PER_SEC);
+ 		else
+-			div_reg = DIV_ROUND_CLOSEST_ULL(div, USEC_PER_SEC / 2) - 1;
+-=======
+-			return -EINVAL;
+-
+-		div = (u64)(GENMASK(23, 0) + 1) * 2 * USEC_PER_SEC;
+-		max_debounce = div64_u64(div, freq);
+-		if (debounce > max_debounce)
+-			return -EINVAL;
+-
+-		div = (u64)debounce * freq;
+-		div_reg = DIV_ROUND_CLOSEST_ULL(div, 2 * USEC_PER_SEC);
++			div_reg = DIV_ROUND_CLOSEST_ULL(div, USEC_PER_SEC / 2);
+ 		div_reg = div_reg ? div_reg - 1 : 0;
+-	} else {
+-		div_debounce_support = false;
+->>>>>>> 4560fa720c48 (Linux 6.1.194)
+ 	}
+ 
+ 	raw_spin_lock_irqsave(&bank->slock, flags);
+diff --git a/drivers/phy/rockchip/phy-rockchip-snps-pcie3.c b/drivers/phy/rockchip/phy-rockchip-snps-pcie3.c
+remerge CONFLICT (content): Merge conflict in drivers/phy/rockchip/phy-rockchip-snps-pcie3.c
+index b7bcfe2bddee..e587d2b1009c 100644
+--- a/drivers/phy/rockchip/phy-rockchip-snps-pcie3.c
++++ b/drivers/phy/rockchip/phy-rockchip-snps-pcie3.c
+@@ -17,16 +17,10 @@
+ #include <linux/phy/phy.h>
+ #include <linux/regmap.h>
+ #include <linux/reset.h>
+-<<<<<<< 369f2e5e4846 (Merge v6.1.193 into cm3588 rk192 (6.1.192 + board port) for CM3588)
+ #include <dt-bindings/phy/phy-snps-pcie3.h>
+ 
+ /* Common definition */
+ #define RK_PCIE_SRAM_INIT_TIMEOUT		20000
+-=======
+-#include <linux/units.h>
+-
+-#define RK_PCIE_SRAM_INIT_TIMEOUT_US		(20 * USEC_PER_MSEC)
+->>>>>>> 4560fa720c48 (Linux 6.1.194)
+ 
+ /* Register for RK3568 */
+ #define GRF_PCIE30PHY_CON1			0x4
+@@ -123,13 +117,8 @@ static int rockchip_p3phy_rk3568_init(struct rockchip_p3phy_priv *priv)
+ 	ret = regmap_read_poll_timeout(priv->phy_grf,
+ 				       GRF_PCIE30PHY_STATUS0,
+ 				       reg, SRAM_INIT_DONE(reg),
+-<<<<<<< 369f2e5e4846 (Merge v6.1.193 into cm3588 rk192 (6.1.192 + board port) for CM3588)
+ 				       0, RK_PCIE_SRAM_INIT_TIMEOUT);
+ 	if (ret) {
+-=======
+-				       1000, RK_PCIE_SRAM_INIT_TIMEOUT_US);
+-	if (ret)
+->>>>>>> 4560fa720c48 (Linux 6.1.194)
+ 		dev_err(&priv->phy->dev, "%s: lock failed 0x%x, check input refclk and power supply\n",
+ 		       __func__, reg);
+ 		goto out;
+@@ -178,7 +167,6 @@ static int rockchip_p3phy_rk3588_init(struct rockchip_p3phy_priv *priv)
+ 
+ 	reset_control_deassert(priv->p30phy);
+ 
+-<<<<<<< 369f2e5e4846 (Merge v6.1.193 into cm3588 rk192 (6.1.192 + board port) for CM3588)
+ 	return 0;
+ }
+ 
+@@ -207,20 +195,6 @@ static int rockchip_p3phy_rk3588_calibrate(struct rockchip_p3phy_priv *priv)
+ 	       __func__, phy0_status, phy1_status);
+ 
+ 	return -ETIMEDOUT;
+-=======
+-	ret = regmap_read_poll_timeout(priv->phy_grf,
+-				       RK3588_PCIE3PHY_GRF_PHY0_STATUS1,
+-				       reg, RK3588_SRAM_INIT_DONE(reg),
+-				       1000, RK_PCIE_SRAM_INIT_TIMEOUT_US);
+-	ret |= regmap_read_poll_timeout(priv->phy_grf,
+-					RK3588_PCIE3PHY_GRF_PHY1_STATUS1,
+-					reg, RK3588_SRAM_INIT_DONE(reg),
+-					1000, RK_PCIE_SRAM_INIT_TIMEOUT_US);
+-	if (ret)
+-		dev_err(&priv->phy->dev, "lock failed 0x%x, check input refclk and power supply\n",
+-			reg);
+-	return ret;
+->>>>>>> 4560fa720c48 (Linux 6.1.194)
+ }
+ 
+ static const struct rockchip_p3phy_ops rk3588_ops = {
